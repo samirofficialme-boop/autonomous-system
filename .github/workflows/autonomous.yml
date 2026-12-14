@@ -47,8 +47,8 @@ jobs:
       - name: Provision C++20 Compiler, FFmpeg & Documentary Libraries
         run: |
           pip install --quiet -r requirements.txt
-          pip install --quiet matplotlib Pillow edge-tts
-          if ! command -v clang++ &> /dev/null; then
+          pip install --quiet matplotlib Pillow edge-tts imageio-ffmpeg
+          if ! command -v clang++ &> /dev/null || ! command -v ffmpeg &> /dev/null; then
             sudo apt-get update -y && sudo apt-get install -y clang g++ ffmpeg
           fi
           if [ ! -f "skills/code-to-video-cpp/library/index.sqlite" ]; then
@@ -63,11 +63,11 @@ jobs:
       - name: Install Autonomous Multi-Chapter History Documentary Engine
         run: |
           python - << 'EOF'
-          import re, shutil
+          import re
+          import shutil
           import textwrap
           from pathlib import Path
 
-          # Archive old test scripts so automations/ only runs the History Documentary Factory
           archive_dir = Path("workspace/archived_tests")
           archive_dir.mkdir(parents=True, exist_ok=True)
           for old_p in Path("automations").glob("*.py*"):
@@ -96,6 +96,8 @@ jobs:
           from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
           from monitoring.logger import logger
+          from environment.environment_builder import EnvironmentBuilder
+          from security.policy_engine import PolicyEngine
           from intelligence.api_failover import UniversalAPIFailover
 
           COLOR_THEMES = [
@@ -107,19 +109,6 @@ jobs:
               {"name": "amber_conquest", "primary": "#FB8500", "glow": "#FFB703", "accent": "#8ECAE6", "tint": (1.22, 0.98, 0.82)}
           ]
 
-          COUNTRY_COORDS = {
-              "Italy": (12.5, 41.9), "Greece": (23.7, 38.0), "Spain": (-3.7, 40.4),
-              "France": (2.3, 46.8), "United Kingdom": (-1.5, 52.5), "Egypt": (30.8, 26.8),
-              "Turkey": (35.2, 39.0), "Germany": (10.4, 51.1), "Russia": (37.6, 55.7),
-              "United States of America": (-95.7, 37.1), "United States": (-95.7, 37.1),
-              "China": (104.1, 35.8), "India": (78.9, 20.5), "Japan": (138.2, 36.2),
-              "Iran": (53.6, 32.4), "Iraq": (43.6, 33.2), "Syria": (38.9, 34.8),
-              "Poland": (19.1, 51.9), "Austria": (14.5, 47.5), "Romania": (24.9, 45.9),
-              "Morocco": (-7.0, 31.7), "Tunisia": (9.5, 33.8), "Algeria": (1.6, 28.0),
-              "Norway": (8.4, 60.4), "Sweden": (18.6, 60.1), "Denmark": (9.5, 56.2),
-              "Mexico": (-102.5, 23.6), "Canada": (-106.3, 56.1), "Brazil": (-51.9, 14.2)
-          }
-
           class HistoryDocumentaryDirector:
               def __init__(self):
                   self.root_dir = Path.cwd()
@@ -127,6 +116,7 @@ jobs:
                   self.recipes_dir = self.root_dir / "skills" / "code-to-video-cpp" / "library" / "recipes"
                   self.used_styles_file = self.root_dir / "state" / "used_3d_styles.json"
                   self.font_path = str(Path(matplotlib.get_data_path()) / "fonts/ttf/DejaVuSans-Bold.ttf")
+                  self.env_builder = EnvironmentBuilder(PolicyEngine())
                   self.world_features = self._load_world_geojson()
 
               def _load_world_geojson(self) -> list:
@@ -157,10 +147,9 @@ jobs:
                   used_global = set(self._get_used_styles())
                   forbidden = exclude_ids | used_global
 
-                  # 1. Search via styles.py find
                   try:
                       res = subprocess.run(
-                          [sys.executable, str(self.styles_script), "find", visual_query],
+                          [sys.executable, str(self.styles_script), "find", str(visual_query)],
                           cwd=str(self.root_dir), capture_output=True, text=True, timeout=12
                       )
                       matches = re.findall(r"(?:^|\\s|#)(\\d{1,3})(?:\\s|:|-)", res.stdout, re.MULTILINE)
@@ -172,8 +161,7 @@ jobs:
                   except Exception:
                       pass
 
-                  # 2. Search across all 630 recipe JSONs for fresh unused style
-                  words = [w.lower() for w in re.findall(r"[a-zA-Z0-9]+", visual_query) if len(w) > 2]
+                  words = [w.lower() for w in re.findall(r"[a-zA-Z0-9]+", str(visual_query)) if len(w) > 2]
                   best_id, best_score = None, -1
                   if self.recipes_dir.exists():
                       for rfile in self.recipes_dir.glob("*.json"):
@@ -193,7 +181,7 @@ jobs:
                   self._record_used_style(best_id)
                   return best_id
 
-              def generate_documentary_plan(self, topic: str, num_chapters: int = 8) -> list:
+              def generate_documentary_plan(self, topic: str, num_chapters: int = 6) -> list:
                   logger.log("INFO", "DocumentaryDirector", f"Generating {num_chapters}-chapter documentary script for: '{topic}'")
                   prompt = (
                       f"Create a detailed {num_chapters}-chapter historical documentary script about: '{topic}'.\\n"
@@ -201,8 +189,8 @@ jobs:
                       f"- 'chapter': chapter number (1 to {num_chapters})\\n"
                       f"- 'title': short dramatic title in English (max 6 words)\\n"
                       f"- 'year': historical year or era (e.g. '264 BC' or '1939 AD')\\n"
-                      f"- 'visual_query': 3 keywords describing a 3D cinematic scene (e.g. 'stormy ocean waves', 'golden cathedral pillars', 'burning night city', 'ancient stone temple', 'misty mountain fortress')\\n"
-                      f"- 'countries': array of 2 to 6 modern country names involved in this chapter (e.g. ['Italy', 'Greece', 'Spain', 'France', 'Egypt', 'United Kingdom', 'Germany'])\\n"
+                      f"- 'visual_query': 3 keywords describing a 3D cinematic scene (e.g. 'stormy ocean waves', 'golden cathedral pillars', 'burning night city')\\n"
+                      f"- 'countries': array of 2 to 6 modern country names involved in this chapter (e.g. ['Italy', 'Greece', 'Spain', 'France', 'Egypt'])\\n"
                       f"- 'narration': 45 to 60 words of engaging documentary narration in American English.\\n"
                   )
                   raw = UniversalAPIFailover.fetch_ai_completion(prompt)
@@ -212,17 +200,20 @@ jobs:
                       if m:
                           parsed = json.loads(m.group(0))
                           if isinstance(parsed, list) and len(parsed) >= 3:
-                              chapters = parsed[:num_chapters]
+                              chapters = [x for x in parsed if isinstance(x, dict)][:num_chapters]
                   except Exception:
                       pass
 
                   if not chapters:
                       chapters = self._build_fallback_chapters(topic, num_chapters)
 
-                  # Normalize chapters
                   normalized = []
                   for idx, ch in enumerate(chapters):
-                      c_list = ch.get("countries") if isinstance(ch.get("countries"), list) else ["Italy", "Greece", "France", "Spain", "Egypt"]
+                      raw_countries = ch.get("countries")
+                      if isinstance(raw_countries, list):
+                          c_list = [str(c) for c in raw_countries if c]
+                      else:
+                          c_list = ["Italy", "Greece", "France", "Spain", "Egypt"]
                       narration = str(ch.get("narration") or "").strip()
                       if len(narration.split()) < 25:
                           narration = (
@@ -273,26 +264,33 @@ jobs:
               async def _generate_all_voiceovers(self, chapters: list, work_dir: Path):
                   import edge_tts
                   async def _one(idx: int, text: str, out_mp3: Path):
-                      comm = edge_tts.Communicate(text, "en-US-ChristopherNeural", rate="-4%")
-                      await comm.save(str(out_mp3))
+                      try:
+                          comm = edge_tts.Communicate(str(text), "en-US-ChristopherNeural", rate="-4%")
+                          await comm.save(str(out_mp3))
+                      except Exception:
+                          pass
                   tasks = [
                       _one(i, ch["narration"], work_dir / f"voice_{i}.mp3")
                       for i, ch in enumerate(chapters)
                   ]
                   await asyncio.gather(*tasks)
 
-              def _get_audio_duration(self, audio_path: Path) -> float:
+              def _ensure_valid_audio(self, audio_path: Path) -> tuple[Path, float]:
                   ffprobe = shutil.which("ffprobe")
-                  if ffprobe and audio_path.exists():
-                      res = subprocess.run(
-                          [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(audio_path)],
-                          capture_output=True, text=True
-                      )
-                      try:
-                          return max(6.0, float(res.stdout.strip()))
-                      except Exception:
-                          pass
-                  return 18.0
+                  if audio_path.exists() and audio_path.stat().st_size > 1000:
+                      if ffprobe:
+                          res = subprocess.run(
+                              [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(audio_path)],
+                              capture_output=True, text=True
+                          )
+                          try:
+                              return audio_path, max(6.0, float(res.stdout.strip()))
+                          except Exception:
+                              pass
+                      return audio_path, 16.0
+                  wav_fallback = audio_path.with_suffix(".wav")
+                  self._synthesize_ambient_bgm(wav_fallback, 16.0)
+                  return wav_fallback, 16.0
 
               def _render_cpp_3d_base_frames(self, style_id: int, theme: dict, work_dir: Path) -> list[Image.Image]:
                   study_dir = work_dir / f"cpp_style_{style_id}"
@@ -305,7 +303,7 @@ jobs:
                   main_cpp = list(study_dir.rglob("main.cpp"))[0]
                   src_dir = main_cpp.parent
                   bin_path = src_dir / "render_bin"
-                  compiler = shutil.which("clang++") or shutil.which("g++")
+                  compiler = self.env_builder.ensure_cpp20_compiler() or "clang++"
 
                   subprocess.run(
                       [compiler, "-std=c++20", "-O2", "-fno-math-errno", "-ffp-contract=fast", "-pthread", str(main_cpp.name), "-lm", "-o", str(bin_path.name)],
@@ -323,9 +321,10 @@ jobs:
 
                   prefix_args = []
                   for cand in ([take_char], [recipe_id], ["a"], []):
-                      p = subprocess.run([str(bin_path)] + cand + ["64", "36", "0", "1"], cwd=str(src_dir), capture_output=True, timeout=10)
+                      cand_clean = [str(x) for x in cand if x]
+                      p = subprocess.run([str(bin_path)] + cand_clean + ["64", "36", "0", "1"], cwd=str(src_dir), capture_output=True, timeout=10)
                       if p.returncode == 0 and len(p.stdout) == 64 * 36 * 3:
-                          prefix_args = cand
+                          prefix_args = cand_clean
                           break
 
                   w, h, num_f, workers = 320, 180, 48, 4
@@ -334,7 +333,7 @@ jobs:
 
                   def _chunk_worker(st_f: int, cnt_f: int) -> bytes:
                       r = subprocess.run(
-                          [str(bin_path)] + prefix_args + [str(w), str(h), str(st_f * 2), str(cnt_f)],
+                          [str(bin_path)] + prefix_args + [str(w), str(h), str(st_f), str(cnt_f)],
                           cwd=str(src_dir), capture_output=True, timeout=60
                       )
                       if r.returncode == 0 and len(r.stdout) == cnt_f * f_bytes:
@@ -350,7 +349,6 @@ jobs:
                   for i in range(num_f):
                       buf = raw_all[i * f_bytes:(i + 1) * f_bytes]
                       img = Image.frombytes("RGB", (w, h), buf).resize((1024, 576), Image.Resampling.BICUBIC)
-                      # Apply unique theme mood color grading so even the same base engine looks distinct
                       r_ch, g_ch, b_ch = img.split()
                       r_ch = r_ch.point(lambda p: min(255, int(p * r_mult)))
                       g_ch = g_ch.point(lambda p: min(255, int(p * g_mult)))
@@ -374,15 +372,18 @@ jobs:
 
                   lons_active, lats_active = [], []
                   for feat in self.world_features:
-                      name = feat.get("properties", {}).get("name", "")
-                      geom = feat.get("geometry", {})
+                      if not isinstance(feat, dict):
+                          continue
+                      props = feat.get("properties") or {}
+                      name = props.get("name", "")
+                      geom = feat.get("geometry") or {}
                       gtype = geom.get("type", "")
-                      coords = geom.get("coordinates", [])
+                      coords = geom.get("coordinates") or []
                       is_act = name in active_countries
 
                       polys = coords if gtype == "MultiPolygon" else [coords]
                       for poly in polys:
-                          if not poly or len(poly[0]) < 3:
+                          if not poly or not poly[0] or len(poly[0]) < 3:
                               continue
                           ext = poly[0]
                           if is_act:
@@ -411,11 +412,10 @@ jobs:
                   ax.set_aspect("auto")
                   ax.axis("off")
                   plt.subplots_adjust(left=0, right=1, top=1, bottom=0)
-                  fig.savefig(out_png, dpi=100, facecolor=fig.get_facecolor(), edgecolor="none")
+                  fig.savefig(str(out_png), dpi=100, facecolor=fig.get_facecolor(), edgecolor="none")
                   plt.close(fig)
 
-                  base = Image.open(out_png).convert("RGB")
-                  # Apply subtle neon bloom blend
+                  base = Image.open(str(out_png)).convert("RGB")
                   blurred = base.filter(ImageFilter.GaussianBlur(radius=6))
                   bloomed = Image.blend(base, blurred, 0.28)
                   return bloomed, (c_lon, c_lat)
@@ -425,7 +425,6 @@ jobs:
                   total_frames = max(fps * 4, int(math.ceil(duration * fps)))
                   theme = ch["theme"]
                   font_h = ImageFont.truetype(self.font_path, 24)
-                  font_y = ImageFont.truetype(self.font_path, 34)
                   font_sub = ImageFont.truetype(self.font_path, 28)
 
                   words = ch["narration"].split()
@@ -449,7 +448,7 @@ jobs:
 
                   ch_mp4 = work_dir / f"chapter_{idx:02d}.mp4"
                   cmd = [
-                      ffmpeg_exe, "-y",
+                      str(ffmpeg_exe), "-y",
                       "-f", "rawvideo", "-pix_fmt", "rgb24",
                       "-s", "1024x576", "-r", str(fps),
                       "-i", "-",
@@ -464,7 +463,6 @@ jobs:
                   for f_idx in range(total_frames):
                       prog = f_idx / float(max(1, total_frames - 1))
                       if base_frames:
-                          # Smooth ping-pong cycle through the 3D C++ rendered frames + subtle slow zoom
                           cycle_pos = (f_idx % (n_base * 2 - 2)) if n_base > 2 else 0
                           b_i = cycle_pos if cycle_pos < n_base else (n_base * 2 - 2 - cycle_pos)
                           frame = base_frames[b_i].copy()
@@ -473,7 +471,6 @@ jobs:
                           x0, y0 = (1024 - cw) // 2, (576 - ch_h) // 2
                           frame = frame.crop((x0, y0, x0 + cw, y0 + ch_h)).resize((1024, 576), Image.Resampling.BILINEAR)
                       else:
-                          # Smooth Ken Burns pan & zoom across the Neon Glow Map
                           z = 0.92 - 0.22 * prog
                           cw, ch_h = int(1600 * z), int(900 * z)
                           pan_x = int((1600 - cw) * (0.3 + 0.4 * prog))
@@ -482,12 +479,10 @@ jobs:
 
                       draw = ImageDraw.Draw(frame)
 
-                      # Top Documentary Chapter Header Bar
                       draw.rounded_rectangle([24, 20, 620, 92], radius=10, fill=(8, 12, 24), outline=theme["accent"], width=2)
                       draw.text((40, 30), f"CHAPTER {ch['chapter']}  |  {ch['year']}", font=font_h, fill=theme["accent"], stroke_width=2, stroke_fill=(0, 0, 0))
                       draw.text((40, 56), ch["title"], font=font_h, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
 
-                      # Synchronized Pop-Up Documentary Subtitles at Bottom
                       c_idx = min(len(chunks) - 1, int(prog * len(chunks)))
                       sub_text = chunks[c_idx]
                       draw.rounded_rectangle([64, 485, 960, 552], radius=12, fill=(6, 10, 20), outline=theme["primary"], width=2)
@@ -516,7 +511,10 @@ jobs:
                       wf.writeframes(bytes(buf))
 
               def produce_full_documentary(self, topic: str, duration_mode: str, video_name: str) -> dict:
-                  ffmpeg_exe = shutil.which("ffmpeg")
+                  ffmpeg_exe = self.env_builder.ensure_ffmpeg()
+                  if not ffmpeg_exe:
+                      raise RuntimeError("FFmpeg executable could not be provisioned")
+
                   num_chapters = 10 if "5_min" in duration_mode else 6
 
                   work_dir = self.root_dir / "workspace" / "doc_render_temp"
@@ -532,10 +530,10 @@ jobs:
                   total_dur = 0.0
 
                   for idx, ch in enumerate(chapters):
-                      v_mp3 = work_dir / f"voice_{idx}.mp3"
-                      dur = self._get_audio_duration(v_mp3)
+                      raw_mp3 = work_dir / f"voice_{idx}.mp3"
+                      valid_audio, dur = self._ensure_valid_audio(raw_mp3)
                       total_dur += dur
-                      ch_mp4 = self._render_chapter_mp4(idx, ch, v_mp3, dur, work_dir, ffmpeg_exe, used_in_video)
+                      ch_mp4 = self._render_chapter_mp4(idx, ch, valid_audio, dur, work_dir, ffmpeg_exe, used_in_video)
                       chapter_files.append(ch_mp4)
 
                   concat_list = work_dir / "concat.txt"
@@ -543,7 +541,7 @@ jobs:
 
                   joined_mp4 = work_dir / "joined_narrated.mp4"
                   subprocess.run(
-                      [ffmpeg_exe, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(joined_mp4)],
+                      [str(ffmpeg_exe), "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(joined_mp4)],
                       check=True, capture_output=True
                   )
 
@@ -554,9 +552,8 @@ jobs:
                   out_dir.mkdir(parents=True, exist_ok=True)
                   final_mp4 = out_dir / f"{video_name}.mp4"
 
-                  # Mix narrator voiceover + subtle dark cinematic ambient score
                   subprocess.run([
-                      ffmpeg_exe, "-y",
+                      str(ffmpeg_exe), "-y",
                       "-i", str(joined_mp4),
                       "-i", str(bgm_wav),
                       "-filter_complex", "[0:a]volume=1.0[v0];[1:a]volume=0.18[v1];[v0][v1]amix=inputs=2:duration=first[aout]",
