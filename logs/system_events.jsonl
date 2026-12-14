@@ -1,0 +1,12 @@
+{"timestamp": "2026-12-14T08:16:13.980125+00:00", "level": "INFO", "component": "Main", "event": "=== STARTING AUTONOMOUS SELF-HEALING ACCEPTANCE TEST ===", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.010379+00:00", "level": "INFO", "component": "Orchestrator", "event": "Executing task self_healing_acceptance_001 (Attempt 1/4)", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.034633+00:00", "level": "WARNING", "component": "Orchestrator", "event": "Task self_healing_acceptance_001 failed validation. Triggering RecoveryEngine...", "details": {"reason": "ZeroDivisionError: division by zero"}}
+{"timestamp": "2026-12-14T08:16:14.036632+00:00", "level": "WARNING", "component": "RecoveryEngine", "event": "Diagnosed failure for task self_healing_acceptance_001", "details": {"type": "CODE_BUG", "target": "script", "action": "SELF_PATCH_CODE"}}
+{"timestamp": "2026-12-14T08:16:14.037129+00:00", "level": "INFO", "component": "RecoveryEngine", "event": "Initiating autonomous code repair on auto_heal_demo_task.py", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.037593+00:00", "level": "INFO", "component": "AIRouter", "event": "Attempting inference with free provider: local_ast_synthesizer", "details": {"score": 0.947}}
+{"timestamp": "2026-12-14T08:16:14.037714+00:00", "level": "INFO", "component": "AIRouter", "event": "Using deterministic Local AST Heuristic Repair Engine", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.040205+00:00", "level": "INFO", "component": "RecoveryEngine", "event": "AST-verified self-patch applied to auto_heal_demo_task.py", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.041760+00:00", "level": "INFO", "component": "Orchestrator", "event": "Executing task self_healing_acceptance_001 (Attempt 2/4)", "details": {}}
+{"timestamp": "2026-12-14T08:16:14.065895+00:00", "level": "INFO", "component": "OutputValidator", "event": "Task self_healing_acceptance_001 passed all strict quality checks", "details": {"criteria": ["process_exit_code_0", "ast_valid", "file_exists"]}}
+{"timestamp": "2026-12-14T08:16:14.067927+00:00", "level": "INFO", "component": "Orchestrator", "event": "Task self_healing_acceptance_001 COMPLETED & VALIDATED successfully!", "details": {"stdout": "Successfully generated verified output!"}}
+{"timestamp": "2026-12-14T08:16:14.068071+00:00", "level": "INFO", "component": "Main", "event": "=== ACCEPTANCE TEST PASSED: SYSTEM HEALED ITSELF AUTOMATICALLY! ===", "details": {}}

@@ -1,0 +1,27 @@
+system:
+  name: "Autonomous-Self-Healing-Infrastructure"
+  mode: "fully_autonomous"
+  require_human_approval: false
+  allow_paid_resources: false
+  max_recovery_attempts: 5
+  checkpoint_dir: ".checkpoints"
+  database_path: "state/autonomous_state.db"
+
+scoring_weights:
+  capability: 0.35
+  reliability: 0.25
+  quota: 0.20
+  cost_efficiency: 0.15
+  speed_penalty: 0.05
+
+security:
+  sandbox_execution: true
+  allow_auto_pip_install: true
+  allow_auto_code_patch: true
+  blocked_commands:
+    - "rm -rf /"
+    - "mkfs"
+    - "dd if="
+    - ":(){ :|:& };:"
+    - "shutdown"
+    - "reboot"
