@@ -1,0 +1,13 @@
+{
+  "skill": "skills/code-to-video-cpp",
+  "query": "503",
+  "resolved_style_id": 503,
+  "compiler_used": "/usr/bin/clang++",
+  "video_file": "workspace/cpp_3d_videos/cpp_3d_film_style_503.mp4",
+  "verification_frame": "workspace/cpp_3d_videos/cpp_3d_film_style_503_frame_check.png",
+  "extracted_cpp_project": "workspace/studies/style_503",
+  "video_size_bytes": 4951214,
+  "style_show": "#503  Wet streets at night \u2014 A headlamp pulls a broken column of gold through long streaks of red and turquoise on rain-blackened asphalt.\nForm \u2014 Build a deep street with shop windows set back from the kerb and small signs projecting out above the road. Carry the vehicle on a pair of wheel assemblies following the same curve as the rails.\nSurface \u2014 Keep aggregate, worn paint and polished steel fixed in world space. Vary the thickness of standing water over the aggregate and disturb the puddles with expanding rings.\nLight \u2014 Pair a lens 63 cm above the road with a virtual lens equally far below ",
+  "code_guide": "#503  Wet streets at night  \u00b7  Take c\nsrc/126/main.cpp:205 \u2192 src/126/coach.hpp:46\nfilm.hpp supplies the triangle rasteriser and buffers, city.hpp places lights and tracks, and blocks.hpp builds the surrounding street.\nKeep the matched shutter samples in Night::expose and bind the moving source to the same body in both cameras.\nReplace Car::render in coach.hpp, then move the source and contact patches in Night::road to match the new vehicle.\nmain.cpp Night::buildAsphalt, Night::road and Night::expose, with Car::render in coach.hpp and rainRipple in rain.hpp",
+  "status": "CPP20_3D_FILM_VERIFIED"
+}
