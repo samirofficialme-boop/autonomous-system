@@ -434,10 +434,7 @@ class HistoryDocumentaryDirector:
             wf.writeframes(bytes(buf))
 
     def produce_full_documentary(self, topic: str, duration_mode: str, video_name: str) -> dict:
-        ffmpeg_exe = self.env_builder.ensure_ffmpeg()
-        if not ffmpeg_exe:
-            raise RuntimeError("FFmpeg executable could not be provisioned")
-
+        ffmpeg_exe = self.env_builder.ensure_ffmpeg() or shutil.which("ffmpeg") or "ffmpeg"
         num_chapters = 10 if "5_min" in duration_mode else 6
 
         work_dir = self.root_dir / "workspace" / "doc_render_temp"
