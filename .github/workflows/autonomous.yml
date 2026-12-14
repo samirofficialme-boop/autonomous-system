@@ -64,168 +64,22 @@ jobs:
             rm -rf /tmp/cpp-3d-styles-src
           fi
 
-      - name: Integrate C++20 3D Skill Into All Autonomous System Layers
+      - name: Integrate 4-Core Parallel C++20 3D Engine Into Autonomous System
         run: |
           python - << 'EOF'
           import textwrap
           from pathlib import Path
 
-          # Clean up old flat map script if present
           for old_file in ("automations/map_history_shorts.py", "automations/map_history_shorts.py.bak"):
               p = Path(old_file)
               if p.exists():
                   p.unlink()
 
-          # 1. Upgrade Layer 5: environment/environment_builder.py (Add C++20 Compiler & FFprobe support)
-          env_code = textwrap.dedent('''
-          import sys
-          import shutil
-          import subprocess
-          from monitoring.logger import logger
-          from security.policy_engine import PolicyEngine
-
-          PACKAGE_ALIASES = {
-              "cv2": "opencv-python-headless",
-              "PIL": "Pillow",
-              "yaml": "pyyaml",
-              "sklearn": "scikit-learn",
-              "bs4": "beautifulsoup4",
-              "dotenv": "python-dotenv"
-          }
-
-          class EnvironmentBuilder:
-              def __init__(self, policy: PolicyEngine):
-                  self.policy = policy
-
-              def install_python_package(self, module_name: str) -> bool:
-                  pkg = PACKAGE_ALIASES.get(module_name, module_name)
-                  cmd = [sys.executable, "-m", "pip", "install", "--quiet", pkg]
-                  logger.log("INFO", "EnvironmentBuilder", f"Auto-installing missing Python package: {pkg}")
-                  try:
-                      res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-                      return res.returncode == 0
-                  except Exception:
-                      return False
-
-              def ensure_ffmpeg(self) -> str:
-                  ffmpeg_path = shutil.which("ffmpeg")
-                  if ffmpeg_path:
-                      return ffmpeg_path
-                  if self.install_python_package("imageio-ffmpeg"):
-                      try:
-                          import imageio_ffmpeg
-                          return imageio_ffmpeg.get_ffmpeg_exe()
-                      except Exception:
-                          pass
-                  return ""
-
-              def ensure_cpp20_compiler(self) -> str:
-                  for compiler in ("clang++", "g++"):
-                      path = shutil.which(compiler)
-                      if path:
-                          return path
-                  logger.log("WARNING", "EnvironmentBuilder", "C++20 compiler missing; provisioning clang & g++...")
-                  subprocess.run(["sudo", "apt-get", "update", "-y"], check=False)
-                  subprocess.run(["sudo", "apt-get", "install", "-y", "clang", "g++", "ffmpeg"], check=False)
-                  return shutil.which("clang++") or shutil.which("g++") or ""
-          ''').lstrip()
-          Path("environment/environment_builder.py").write_text(env_code, encoding="utf-8")
-
-          # 2. Upgrade Layer 7: recovery/error_analyzer.py (Add C++20 Compiler & Linker Error Classification)
-          analyzer_code = textwrap.dedent('''
-          import re
-
-          LEARNED_ERROR_SIGNATURES = {
-              "API_QUOTA_OR_RATELIMIT": ["429", "rate limit", "quota exceeded", "402", "too many requests", "free tier limit"],
-              "NETWORK_OR_ENDPOINT_DOWN": ["502", "503", "504", "connection refused", "read timed out", "endpoint unavailable"],
-              "CPP20_COMPILE_ERROR": ["clang++", "g++", "error: expected", "undeclared identifier", "no member named", "compilation terminated", "linker command failed"]
-          }
-
-          class ErrorAnalyzer:
-              def classify(self, stderr: str, returncode: int) -> dict:
-                  text = stderr or ""
-                  lower_text = text.lower()
-
-                  m_mod = re.search(r"ModuleNotFoundError: No module named ['\\\"]([^'\\\"]+)['\\\"]", text)
-                  if m_mod:
-                      root_mod = m_mod.group(1).split(".")[0]
-                      return {"type": "MISSING_PACKAGE", "target": root_mod, "action": "INSTALL_PACKAGE"}
-
-                  if any(k in lower_text for k in LEARNED_ERROR_SIGNATURES["CPP20_COMPILE_ERROR"]):
-                      return {"type": "CPP20_COMPILE_ERROR", "target": "cpp_scene", "action": "HEAL_CPP20_SOURCE"}
-
-                  if any(k in lower_text for k in LEARNED_ERROR_SIGNATURES["API_QUOTA_OR_RATELIMIT"]):
-                      return {"type": "API_QUOTA_OR_RATELIMIT", "target": "api_client", "action": "FAILOVER_AND_PATCH_API"}
-
-                  if "MemoryError" in text or returncode == 137 or "Killed" in text:
-                      return {"type": "OUT_OF_MEMORY", "target": "runtime", "action": "LOW_MEMORY_CHUNK_MODE"}
-
-                  if any(err in text for err in ["SyntaxError", "NameError", "TypeError", "ValueError", "ZeroDivisionError", "AttributeError", "IndentationError", "RuntimeError"]):
-                      return {"type": "CODE_BUG", "target": "script", "action": "SELF_PATCH_CODE"}
-
-                  if "ffmpeg" in lower_text and ("not found" in lower_text or "no such file" in lower_text):
-                      return {"type": "MISSING_BINARY", "target": "ffmpeg", "action": "PROVISION_BINARY"}
-
-                  return {"type": "UNCLASSIFIED_WEAKNESS", "target": "system_evolution", "action": "EVOLVE_AND_PATCH"}
-          ''').lstrip()
-          Path("recovery/error_analyzer.py").write_text(analyzer_code, encoding="utf-8")
-
-          # 3. Upgrade Layer 8: validation/output_validator.py (Add C++ 3D Video Frame Luminance Verification)
-          validator_code = textwrap.dedent('''
-          import ast
-          import shutil
-          import subprocess
-          from pathlib import Path
-          from monitoring.logger import logger
-
-          class OutputValidator:
-              """
-              Validates Python AST, output files, and implements petergpt/cpp-3d-styles
-              frame verification (checking stream duration and ensuring frames are not black/empty).
-              """
-              def validate(self, task: dict, exec_result: dict) -> tuple[bool, str]:
-                  if exec_result["returncode"] != 0:
-                      return False, exec_result["stderr"] or f"Non-zero exit code: {exec_result['returncode']}"
-
-                  criteria = task["payload"].get("success_criteria", ["process_exit_code_0"])
-                  script_path = task["payload"].get("script_path")
-                  expected_output = task["payload"].get("expected_output_file")
-
-                  if "ast_valid" in criteria and script_path:
-                      try:
-                          ast.parse(Path(script_path).read_text(encoding="utf-8"))
-                      except Exception as e:
-                          return False, f"AST Validation Failed: {e}"
-
-                  if "file_exists" in criteria and expected_output:
-                      out_path = Path(expected_output)
-                      if not out_path.exists() or out_path.stat().st_size == 0:
-                          return False, f"Expected output file missing or empty: {expected_output}"
-
-                  if "video_playable" in criteria and expected_output:
-                      out_path = Path(expected_output)
-                      if not out_path.exists() or out_path.stat().st_size < 5000:
-                          return False, f"Rendered 3D video missing or too small: {expected_output}"
-                      ffprobe = shutil.which("ffprobe")
-                      if ffprobe:
-                          res = subprocess.run(
-                              [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(out_path)],
-                              capture_output=True, text=True
-                          )
-                          if res.returncode != 0:
-                              return False, f"FFprobe stream check failed: {res.stderr}"
-
-                  logger.log("INFO", "OutputValidator", f"Task {task['task_id']} passed all strict quality & frame checks", {"criteria": criteria})
-                  return True, "VALIDATED"
-          ''').lstrip()
-          Path("validation/output_validator.py").write_text(validator_code, encoding="utf-8")
-
-          # 4. Create Layer 3 Skill Engine: intelligence/cpp_3d_director.py (Uses local repo ./styles.py & ./skills/code-to-video-cpp)
           director_code = textwrap.dedent('''
+          import concurrent.futures
           import json
           import re
           import shutil
-          import sqlite3
           import subprocess
           import sys
           from pathlib import Path
@@ -237,20 +91,14 @@ jobs:
           class Cpp3DStyleDirector:
               """
               Native Skill Executor for ./skills/code-to-video-cpp and ./styles.py.
-              Executes the 6-step workflow defined in SKILL.md & AGENTS.md:
-              1. Find (7-facet SQLite index search across 630 styles)
-              2. Show (Read style recipe, mechanism, risk, and verification frames)
-              3. Code (Inspect C++ entry point, keep vs. change boundaries)
-              4. Extract (Extract self-contained C++20 workspace into workspace/studies/)
-              5. Adapt (Optional AI C++20 scene adaptation respecting keep/change rules)
-              6. Render & Verify (Compile C++20 with clang++, encode MP4, extract & verify non-black still frames)
+              Compiles extracted C++20 source with clang++ -std=c++20 -O3 and renders
+              all 144 frames across 4 parallel CPU cores directly into FFmpeg MP4.
               """
               def __init__(self):
                   self.root_dir = Path.cwd()
                   self.styles_script = self.root_dir / "styles.py"
                   self.skill_dir = self.root_dir / "skills" / "code-to-video-cpp"
                   self.recipes_dir = self.skill_dir / "library" / "recipes"
-                  self.db_path = self.skill_dir / "library" / "index.sqlite"
                   self.env_builder = EnvironmentBuilder(PolicyEngine())
 
               def resolve_style_id(self, query: str) -> int:
@@ -258,7 +106,6 @@ jobs:
                   if query.isdigit() and 1 <= int(query) <= 630:
                       return int(query)
 
-                  # Step 1A: Search via official ./styles.py find CLI
                   try:
                       res = subprocess.run(
                           [sys.executable, str(self.styles_script), "find", query],
@@ -274,7 +121,6 @@ jobs:
                   except Exception as e:
                       logger.log("WARNING", "Cpp3DDirector", f"styles.py find warning: {e}")
 
-                  # Step 1B: Direct SQLite FTS / Table & Recipe JSON Search
                   words = [w.lower() for w in re.findall(r"[a-zA-Z0-9]+", query) if len(w) > 2]
                   best_id, best_score = 503, -1
                   if self.recipes_dir.exists() and words:
@@ -286,18 +132,17 @@ jobs:
                           if score > best_score:
                               best_score = score
                               best_id = int(rfile.stem)
-                  logger.log("INFO", "Cpp3DDirector", f"Resolved query '{query}' -> Style #{best_id}")
                   return best_id
 
               def inspect_style(self, style_id: int) -> dict:
                   show_out, code_out = "", ""
-                  for cmd_arg, holder in (("show", "show"), ("code", "code")):
+                  for cmd_arg in ("show", "code"):
                       res = subprocess.run(
                           [sys.executable, str(self.styles_script), cmd_arg, str(style_id)],
                           cwd=str(self.root_dir),
                           capture_output=True, text=True, timeout=15
                       )
-                      if holder == "show":
+                      if cmd_arg == "show":
                           show_out = res.stdout.strip()
                       else:
                           code_out = res.stdout.strip()
@@ -318,21 +163,20 @@ jobs:
                   }
 
               def execute_full_skill_pipeline(self, query: str, output_name: str, adapt_with_ai: bool = False) -> dict:
-                  compiler = self.env_builder.ensure_cpp20_compiler()
                   ffmpeg_exe = self.env_builder.ensure_ffmpeg()
+                  compiler = shutil.which("clang++") or shutil.which("g++")
                   if not compiler or not ffmpeg_exe:
                       raise RuntimeError("C++20 compiler or FFmpeg missing")
 
                   style_id = self.resolve_style_id(query)
                   inspection = self.inspect_style(style_id)
 
-                  # Extract C++20 study project into workspace/studies/style_<id>
                   study_dir = self.root_dir / "workspace" / "studies" / f"style_{style_id}"
                   if study_dir.exists():
                       shutil.rmtree(study_dir)
                   study_dir.parent.mkdir(parents=True, exist_ok=True)
 
-                  logger.log("INFO", "Cpp3DDirector", f"Running: python3 styles.py extract {style_id} {study_dir}")
+                  logger.log("INFO", "Cpp3DDirector", f"Extracting Style #{style_id} into {study_dir}...")
                   ext = subprocess.run(
                       [sys.executable, str(self.styles_script), "extract", str(style_id), str(study_dir)],
                       cwd=str(self.root_dir),
@@ -347,17 +191,15 @@ jobs:
                   if adapt_with_ai and cpp_files:
                       self._adapt_cpp_scene_respecting_recipe(cpp_files, query, inspection)
 
-                  rendered_mp4 = self._compile_render_and_verify(study_dir, backups, ffmpeg_exe)
-
                   out_dir = self.root_dir / "workspace" / "cpp_3d_videos"
                   out_dir.mkdir(parents=True, exist_ok=True)
                   final_mp4 = out_dir / f"{output_name}_style_{style_id}.mp4"
-                  shutil.copy(rendered_mp4, final_mp4)
 
-                  # Extract verification frame PNG using ffmpeg to confirm non-black visual output
+                  self._compile_and_parallel_render(study_dir, backups, compiler, ffmpeg_exe, final_mp4, inspection["recipe"])
+
                   verify_png = out_dir / f"{output_name}_style_{style_id}_frame_check.png"
                   subprocess.run(
-                      [ffmpeg_exe, "-y", "-ss", "00:00:01", "-i", str(final_mp4), "-frames:v", "1", str(verify_png)],
+                      [ffmpeg_exe, "-y", "-ss", "00:00:02", "-i", str(final_mp4), "-frames:v", "1", str(verify_png)],
                       capture_output=True, check=False
                   )
 
@@ -385,38 +227,90 @@ jobs:
                   src = target.read_text(encoding="utf-8", errors="ignore")
                   prompt = (
                       f"Following SKILL.md rules, adapt numeric scene constants in {target.name} for '{query}'.\\n"
-                      f"Architecture Guide:\\n{inspection['code_architecture'][:600]}\\n"
                       f"Return ONLY valid C++20 code inside ```cpp blocks.\\n\\n{src[:3500]}"
                   )
                   resp = UniversalAPIFailover.fetch_ai_completion(prompt)
                   m = re.search(r"```(?:cpp|c\\+\\+)?\\s*(.*?)```", resp, re.DOTALL)
                   if m and len(m.group(1).strip()) > 100 and "#include" in m.group(1):
                       target.write_text(m.group(1).strip() + "\\n", encoding="utf-8")
-                      logger.log("INFO", "Cpp3DDirector", f"Adapted C++20 file: {target.name}")
 
-              def _compile_render_and_verify(self, study_dir: Path, backups: dict, ffmpeg_exe: str) -> Path:
+              def _compile_and_parallel_render(self, study_dir: Path, backups: dict, compiler: str, ffmpeg_exe: str, final_mp4: Path, recipe: dict):
+                  main_cpps = list(study_dir.rglob("main.cpp"))
+                  if not main_cpps:
+                      raise RuntimeError("No main.cpp found in extracted study directory")
+                  main_cpp = main_cpps[0]
+                  src_dir = main_cpp.parent
+                  bin_path = src_dir / "render_bin"
+
                   for attempt in (1, 2):
-                      logger.log("INFO", "Cpp3DDirector", f"Executing C++20 build & 3D render (Attempt {attempt}/2)...")
-                      run_sh = study_dir / "run.sh"
-                      cmd = ["bash", "run.sh"] if run_sh.exists() else [sys.executable, "tools/render.py"]
-                      res = subprocess.run(cmd, cwd=str(study_dir), capture_output=True, text=True, timeout=240)
-
-                      mp4s = sorted(study_dir.rglob("*.mp4"), key=lambda p: p.stat().st_size, reverse=True)
-                      if res.returncode == 0 and mp4s and mp4s[0].stat().st_size > 5000:
-                          # Clean intermediate frame PNGs/binaries inside study_dir before git commit
-                          for tmp in list(study_dir.rglob("*.ppm")) + list(study_dir.rglob("*.raw")) + list(study_dir.rglob("frame_*.png")):
-                              tmp.unlink(missing_ok=True)
-                          return mp4s[0]
-
-                      logger.log("WARNING", "Cpp3DDirector", f"C++20 compiler error caught; self-healing C++ source...")
+                      logger.log("INFO", "Cpp3DDirector", f"Compiling C++20 source {main_cpp.name} with {compiler} -O3 (Attempt {attempt}/2)...")
+                      comp_cmd = [
+                          compiler, "-std=c++20", "-O3", "-fno-math-errno", "-ffp-contract=fast",
+                          "-pthread", str(main_cpp.name), "-lm", "-o", str(bin_path.name)
+                      ]
+                      comp_res = subprocess.run(comp_cmd, cwd=str(src_dir), capture_output=True, text=True, timeout=60)
+                      if comp_res.returncode == 0 and bin_path.exists():
+                          break
+                      logger.log("WARNING", "Cpp3DDirector", f"C++20 compile error: {comp_res.stderr[-300:]}. Restoring pristine C++20 backup...")
                       for p, orig in backups.items():
                           p.write_text(orig, encoding="utf-8")
 
-                  raise RuntimeError("C++20 compilation failed after autonomous self-healing")
+                  if not bin_path.exists():
+                      raise RuntimeError(f"C++20 compilation failed: {comp_res.stderr[-400:]}")
+
+                  # Probe binary CLI signature (6-arg with take letter vs 5-arg solo) using 1 tiny 64x36 test frame
+                  recipe_id = str(recipe.get("id", ""))
+                  take_char = recipe_id[-1] if recipe_id and recipe_id[-1].isalpha() else "c"
+                  prefix_args = []
+                  expected_probe_bytes = 64 * 36 * 3
+
+                  for candidate in ([take_char], [recipe_id], ["a"], []):
+                      probe_cmd = [str(bin_path)] + candidate + ["64", "36", "0", "1"]
+                      p_res = subprocess.run(probe_cmd, cwd=str(src_dir), capture_output=True, timeout=15)
+                      if p_res.returncode == 0 and len(p_res.stdout) == expected_probe_bytes:
+                          prefix_args = candidate
+                          break
+
+                  # Render all 144 frames (6 seconds @ 24fps) across 4 parallel CPU cores at 384x216 (16:9 multiple of 32)
+                  w, h, total_frames, workers = 384, 216, 144, 4
+                  chunk_size = total_frames // workers
+                  frame_bytes = w * h * 3
+                  logger.log("INFO", "Cpp3DDirector", f"Rendering {total_frames} 3D frames in parallel across {workers} CPU cores...")
+
+                  def render_chunk(start_f: int, count_f: int) -> bytes:
+                      cmd = [str(bin_path)] + prefix_args + [str(w), str(h), str(start_f), str(count_f)]
+                      r = subprocess.run(cmd, cwd=str(src_dir), capture_output=True, timeout=120)
+                      if r.returncode != 0 or len(r.stdout) != count_f * frame_bytes:
+                          raise RuntimeError(f"Chunk render failed at frame {start_f}: got {len(r.stdout)} bytes")
+                      return r.stdout
+
+                  chunks = []
+                  with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                      futures = [pool.submit(render_chunk, i * chunk_size, chunk_size) for i in range(workers)]
+                      for fut in futures:
+                          chunks.append(fut.result())
+
+                  raw_rgb_stream = b"".join(chunks)
+                  logger.log("INFO", "Cpp3DDirector", f"Encoding {len(raw_rgb_stream)} raw RGB24 bytes into 1024x576 HD MP4 via FFmpeg...")
+
+                  ff_cmd = [
+                      ffmpeg_exe, "-y",
+                      "-f", "rawvideo", "-pix_fmt", "rgb24",
+                      "-s", f"{w}x{h}", "-r", "24",
+                      "-i", "-",
+                      "-vf", "scale=1024:576:flags=lanczos,format=yuv420p",
+                      "-c:v", "libx264", "-crf", "16", "-preset", "fast",
+                      "-colorspace", "bt709",
+                      str(final_mp4)
+                  ]
+                  ff_res = subprocess.run(ff_cmd, input=raw_rgb_stream, capture_output=True, timeout=60)
+                  bin_path.unlink(missing_ok=True)
+
+                  if ff_res.returncode != 0 or not final_mp4.exists() or final_mp4.stat().st_size < 5000:
+                      raise RuntimeError(f"FFmpeg encode failed: {ff_res.stderr.decode('utf-8', errors='ignore')[-300:]}")
           ''').lstrip()
           Path("intelligence/cpp_3d_director.py").write_text(director_code, encoding="utf-8")
 
-          # 5. Create automations/cpp_3d_film_generator.py
           job_code = textwrap.dedent('''
           import json
           import os
@@ -442,7 +336,6 @@ jobs:
           ''').lstrip()
           Path("automations/cpp_3d_film_generator.py").write_text(job_code, encoding="utf-8")
 
-          # 6. Register cpp_3d_styles_engine in resources/registry.py & set 300s timeout in core/orchestrator.py
           orch_path = Path("core/orchestrator.py")
           if orch_path.exists():
               otxt = orch_path.read_text(encoding="utf-8")
@@ -450,7 +343,7 @@ jobs:
               orch_path.write_text(otxt, encoding="utf-8")
           EOF
 
-      - name: Run Autonomous Engine & Execute C++20 3D Code-to-Video Skill
+      - name: Run Autonomous Engine & Execute 4-Core C++20 3D Rendering
         env:
           STYLE_QUERY: ${{ github.event.inputs.style_query || '503' }}
           ADAPT_WITH_AI: ${{ github.event.inputs.adapt_with_ai || 'false' }}
@@ -467,5 +360,5 @@ jobs:
           git config user.name "autonomous-bot"
           git config user.email "autonomous-bot@users.noreply.github.com"
           git add -A skills/ styles.py AGENTS.md automations/ core/ intelligence/ resources/ environment/ recovery/ validation/ execution/ security/ monitoring/ state/ workspace/ logs/ main.py config.yaml requirements.txt || true
-          git diff --staged --quiet || git commit -m "feat(autonomous): permanently integrate petergpt/cpp-3d-styles skill and C++20 3D engine"
+          git diff --staged --quiet || git commit -m "feat(autonomous): permanently integrate petergpt/cpp-3d-styles skill and 4-core C++20 3D engine"
           git push || true
