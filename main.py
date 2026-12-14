@@ -2,14 +2,11 @@ import ast
 import shutil
 import sys
 from pathlib import Path
-from core.orchestrator import CentralOrchestrator
-from monitoring.logger import logger
 
-def self_upgrade_brain_for_indentation_errors():
+def self_upgrade_brain_before_loading():
     """
-    Autonomous Self-Upgrade:
-    Teaches AIRouter how to deterministically heal IndentationError and TabError
-    on any line using AST line-number feedback.
+    Upgrades intelligence/ai_router.py on disk BEFORE importing CentralOrchestrator
+    so Python loads the newly evolved brain into RAM immediately.
     """
     router_path = Path("intelligence/ai_router.py")
     if not router_path.exists():
@@ -40,21 +37,30 @@ def self_upgrade_brain_for_indentation_errors():
                     break
             except SyntaxError:
                 break
+
+        if "stderr=subprocess.PIPE" in fixed:
+            fixed = fixed.replace("stderr=subprocess.PIPE", "stderr=subprocess.DEVNULL")
 '''
     if "        fixed = broken_code" in code:
         upgraded = code.replace("        fixed = broken_code", upgrade_snippet, 1)
         ast.parse(upgraded)
         router_path.write_text(upgraded, encoding="utf-8")
-        logger.log("INFO", "SelfEvolver", "Brain Upgraded: AIRouter now possesses autonomous IndentationError healing capability!")
+        print("[SelfEvolver] Brain upgraded on disk BEFORE module load!")
+
+# 1. Upgrade the brain FIRST before loading modules into RAM
+self_upgrade_brain_before_loading()
+
+# 2. NOW load the upgraded Orchestrator & AIRouter into RAM
+from core.orchestrator import CentralOrchestrator
+from monitoring.logger import logger
 
 def main():
-    logger.log("INFO", "Main", "=== LAUNCHING SELF-EVOLVING AUTONOMOUS ENGINE v2.1 ===")
-    self_upgrade_brain_for_indentation_errors()
+    logger.log("INFO", "Main", "=== LAUNCHING SELF-EVOLVING AUTONOMOUS ENGINE v2.2 ===")
 
     orchestrator = CentralOrchestrator(max_attempts=4)
     success = orchestrator.run_all_drop_box_automations("automations")
 
-    # Clean up temporary map frame PNGs so only the final MP4 video is saved to GitHub
+    # Clean up temporary map frames so only the final MP4 video is committed
     temp_dir = Path("workspace/map_render_temp")
     if temp_dir.exists():
         shutil.rmtree(temp_dir, ignore_errors=True)
