@@ -15,7 +15,7 @@ from matplotlib.patches import Polygon as MplPolygon
 from security.policy_engine import PolicyEngine
 from environment.environment_builder import EnvironmentBuilder
 
- STAGES = [
+STAGES = [
     {
         "year": -264,
         "area_m_km2": 0.3,
@@ -202,7 +202,7 @@ def build_map_history_short():
         str(output_mp4)
     ]
 
-    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     for frame_idx in range(total_frames):
         stage_idx = min(len(STAGES) - 1, frame_idx // frames_per_stage)

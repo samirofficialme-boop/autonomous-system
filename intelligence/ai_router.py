@@ -124,6 +124,30 @@ class AIRouter:
 
         fixed = broken_code
 
+        # AUTO_INDENTATION_HEALER: Repair IndentationError across any line automatically
+        import ast as _ast
+        for _ in range(15):
+            try:
+                _ast.parse(fixed)
+                break
+            except IndentationError as ie:
+                lines = fixed.splitlines()
+                if ie.lineno and 1 <= ie.lineno <= len(lines):
+                    idx = ie.lineno - 1
+                    if "unexpected indent" in str(ie) or "unindent does not match" in str(ie):
+                        lines[idx] = lines[idx].lstrip()
+                    elif "expected an indented block" in str(ie):
+                        lines[idx] = "    " + lines[idx].lstrip()
+                    fixed = "\n".join(lines) + "\n"
+                else:
+                    break
+            except SyntaxError:
+                break
+
+        if "stderr=subprocess.PIPE" in fixed:
+            fixed = fixed.replace("stderr=subprocess.PIPE", "stderr=subprocess.DEVNULL")
+
+
         # 1. Heal API Rate Limit (429) / Quota Exhausted (402) / API Errors in user automation scripts
         if any(k in error_trace.lower() for k in ["429", "402", "rate limit", "quota", "apierror", "connectionerror"]):
             fixed = re.sub(
