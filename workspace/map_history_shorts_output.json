@@ -1,11 +1,8 @@
 {
-  "video_project": "European & US Audience Map History Short",
-  "topic": "The Rise of the Roman Empire (264 BC - 117 AD)",
+  "video_project": "Cinema-Grade European Map History Short v2",
   "video_file": "workspace/map_history_shorts.mp4",
-  "resolution": "720x1280 (9:16 Vertical Shorts)",
-  "fps": 24,
-  "duration_seconds": 15,
-  "file_size_bytes": 1140267,
-  "voiceover": "en-US-ChristopherNeural",
-  "status": "VIDEO_RENDERED_AND_VERIFIED"
+  "resolution": "720x1280 (30 FPS Smooth Camera Pan & Zoom)",
+  "file_size_bytes": 10156841,
+  "voiceover": "en-US-ChristopherNeural (Direct Python Async TTS)",
+  "status": "CINEMA_SHORT_VERIFIED"
 }

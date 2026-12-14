@@ -74,7 +74,7 @@ NARRATION_TEXT = (
     "By 117 AD, stretching from Britain to Egypt, the Roman Empire ruled five million square kilometers."
 )
 
- LON_MIN, LON_MAX = -13.0, 43.0
+LON_MIN, LON_MAX = -13.0, 43.0
 LAT_MIN, LAT_MAX = 24.0, 58.0
 MASTER_W, MASTER_H = 1600, 1600
 
