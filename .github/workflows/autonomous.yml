@@ -2,11 +2,26 @@ name: Autonomous Self-Healing Infrastructure
 
 on:
   workflow_dispatch:
+    inputs:
+      task_prompt:
+        description: "Optional: Create a new automation task from prompt (leave blank to run existing automations)"
+        required: false
+        default: ""
+        type: string
+      task_name:
+        description: "Name for the new automation script (no spaces)"
+        required: false
+        default: "custom_automation"
+        type: string
+
   push:
     branches: [ "main", "master" ]
     paths:
+      - "automations/**"
+      - "main.py"
       - "deploy_autonomous_system.py"
       - ".github/workflows/autonomous.yml"
+
   schedule:
     - cron: "0 */6 * * *"
 
@@ -25,19 +40,67 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Build Entire 10-Layer System & Run Self-Healing Test
+      - name: Install Core Dependencies
+        run: |
+          if [ ! -f "main.py" ]; then
+            python deploy_autonomous_system.py
+          fi
+          pip install --quiet -r requirements.txt
+
+      - name: Generate New Automation If Prompt Provided
+        if: ${{ github.event.inputs.task_prompt != '' }}
+        env:
+          TASK_PROMPT: ${{ github.event.inputs.task_prompt }}
+          TASK_NAME: ${{ github.event.inputs.task_name }}
+        run: |
+          python - << 'EOF'
+          import os, re
+          from pathlib import Path
+          from intelligence.api_failover import UniversalAPIFailover
+
+          prompt = os.environ.get("TASK_PROMPT", "").strip()
+          name = re.sub(r"[^a-zA-Z0-9_-]", "_", os.environ.get("TASK_NAME") or "custom_job")
+          script_path = Path("automations") / f"{name}.py"
+          out_path = Path("workspace") / f"{name}_output.json"
+
+          full_prompt = (
+              f"Write a standalone Python automation script for: {prompt}. "
+              f"Save final output JSON to '{out_path.as_posix()}'. Return only valid Python code inside ```python blocks."
+          )
+          raw = UniversalAPIFailover.fetch_ai_completion(full_prompt)
+          m = re.search(r"```(?:python)?\s*(.*?)```", raw, re.DOTALL)
+          code = m.group(1).strip() if m else ""
+
+          if not code or str(out_path.as_posix()) not in code:
+              code = (
+                  "import json\nfrom pathlib import Path\n"
+                  "from intelligence.api_failover import UniversalAPIFailover\n\n"
+                  f"def run_job():\n"
+                  f"    res = UniversalAPIFailover.fetch_ai_completion({prompt!r})\n"
+                  f"    out = Path('{out_path.as_posix()}')\n"
+                  f"    out.parent.mkdir(parents=True, exist_ok=True)\n"
+                  f"    out.write_text(json.dumps({{'task': {prompt!r}, 'status': 'completed', 'result': res}}, indent=2), encoding='utf-8')\n"
+                  f"    print('Completed task:', {name!r})\n\n"
+                  "if __name__ == '__main__':\n"
+                  "    run_job()\n"
+              )
+          script_path.write_text(code, encoding="utf-8")
+          print(f"Created new automation in {script_path}")
+          EOF
+
+      - name: Run Self-Evolving Autonomous Engine (Preserves All Self-Upgrades)
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          python deploy_autonomous_system.py
+          python main.py
 
-      - name: Save All Generated Folders & Healed Code to GitHub
+      - name: Commit Self-Healed Scripts & Evolved System State
         run: |
           git config user.name "autonomous-bot"
           git config user.email "autonomous-bot@users.noreply.github.com"
-          git add core/ intelligence/ resources/ environment/ recovery/ validation/ execution/ security/ monitoring/ state/ workspace/ logs/ main.py config.yaml requirements.txt || true
-          git diff --staged --quiet || git commit -m "chore(autonomous): auto-build 10-layer system and save self-healed state"
+          git add automations/ core/ intelligence/ resources/ environment/ recovery/ validation/ execution/ security/ monitoring/ state/ workspace/ logs/ main.py config.yaml requirements.txt || true
+          git diff --staged --quiet || git commit -m "chore(autonomous): sync self-healed automations and evolved core state"
           git push || true
