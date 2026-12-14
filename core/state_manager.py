@@ -51,6 +51,15 @@ class StateManager:
                     timestamp TEXT
                 )
             ''')
+            c.execute('''
+                CREATE TABLE IF NOT EXISTS evolution_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    module_target TEXT,
+                    weakness_detected TEXT,
+                    upgrade_applied TEXT,
+                    timestamp TEXT
+                )
+            ''')
             conn.commit()
 
     def save_task(self, task_id: str, task_type: str, status: str, payload: dict,
@@ -98,6 +107,15 @@ class StateManager:
                 INSERT INTO recovery_history (task_id, error_type, strategy, success, timestamp)
                 VALUES (?, ?, ?, ?, ?)
             ''', (task_id, error_type, strategy, 1 if success else 0, now))
+            conn.commit()
+
+    def record_evolution(self, module_target: str, weakness: str, upgrade: str):
+        now = datetime.now(timezone.utc).isoformat()
+        with self._get_conn() as conn:
+            conn.execute('''
+                INSERT INTO evolution_history (module_target, weakness_detected, upgrade_applied, timestamp)
+                VALUES (?, ?, ?, ?)
+            ''', (module_target, weakness, upgrade, now))
             conn.commit()
 
     def has_strategy_failed_recently(self, task_id: str, error_type: str, strategy: str) -> bool:

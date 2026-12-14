@@ -1,9 +1,11 @@
 system:
-  name: "Autonomous-Self-Healing-Infrastructure"
-  mode: "fully_autonomous"
+  name: "Autonomous-Self-Evolving-Infrastructure"
+  version: "2.0.0"
+  mode: "fully_autonomous_self_evolving"
   require_human_approval: false
   allow_paid_resources: false
   max_recovery_attempts: 5
+  automations_dir: "automations"
   checkpoint_dir: ".checkpoints"
   database_path: "state/autonomous_state.db"
 
@@ -18,10 +20,4 @@ security:
   sandbox_execution: true
   allow_auto_pip_install: true
   allow_auto_code_patch: true
-  blocked_commands:
-    - "rm -rf /"
-    - "mkfs"
-    - "dd if="
-    - ":(){ :|:& };:"
-    - "shutdown"
-    - "reboot"
+  allow_self_evolution: true

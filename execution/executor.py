@@ -1,6 +1,7 @@
+import os
 import sys
 import subprocess
-from monitoring.logger import logger
+from pathlib import Path
 from security.policy_engine import PolicyEngine
 
 class ExecutionEngine:
@@ -13,12 +14,16 @@ class ExecutionEngine:
         if not self.policy.validate_command(cmd_str):
             return {"returncode": 126, "stdout": "", "stderr": "Command blocked by Security PolicyEngine"}
 
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path.cwd())
+
         try:
             res = subprocess.run(
                 [sys.executable, script_path] + args,
                 capture_output=True,
                 text=True,
-                timeout=timeout
+                timeout=timeout,
+                env=env
             )
             return {
                 "returncode": res.returncode,

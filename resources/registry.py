@@ -2,14 +2,8 @@ import json
 from datetime import datetime, timezone
 from core.state_manager import StateManager
 from security.policy_engine import PolicyEngine
-from monitoring.logger import logger
 
 class ResourceRegistry:
-    """
-    Implements the Dynamic Scoring System:
-    Score = w1*C + w2*R + w3*Q + w4*K - w5*T
-    Strictly filters out any paid resources.
-    """
     def __init__(self, state: StateManager, policy: PolicyEngine):
         self.state = state
         self.policy = policy
@@ -23,8 +17,8 @@ class ResourceRegistry:
                 "capability": "code_generation",
                 "cost": "free",
                 "quota_remaining": 1.0,
-                "reliability": 0.95,
-                "avg_latency": 0.2,
+                "reliability": 0.96,
+                "avg_latency": 0.20,
                 "available": 1,
                 "metadata": {"model": "@cf/qwen/qwen2.5-coder-32b-instruct", "requires_key": "CF_API_TOKEN"}
             },
@@ -34,8 +28,8 @@ class ResourceRegistry:
                 "capability": "code_generation",
                 "cost": "free",
                 "quota_remaining": 1.0,
-                "reliability": 0.92,
-                "avg_latency": 0.25,
+                "reliability": 0.94,
+                "avg_latency": 0.22,
                 "available": 1,
                 "metadata": {"model": "glm-4-flash", "requires_key": "GLM_API_KEY"}
             },
@@ -45,8 +39,8 @@ class ResourceRegistry:
                 "capability": "code_generation",
                 "cost": "free",
                 "quota_remaining": 1.0,
-                "reliability": 0.90,
-                "avg_latency": 0.3,
+                "reliability": 0.93,
+                "avg_latency": 0.25,
                 "available": 1,
                 "metadata": {"model": "qwen/qwen-2.5-coder-32b-instruct:free", "requires_key": "OPENROUTER_API_KEY"}
             },
@@ -56,8 +50,8 @@ class ResourceRegistry:
                 "capability": "code_generation",
                 "cost": "free",
                 "quota_remaining": 1.0,
-                "reliability": 0.88,
-                "avg_latency": 0.35,
+                "reliability": 0.95,
+                "avg_latency": 0.25,
                 "available": 1,
                 "metadata": {"model": "openai", "requires_key": None}
             },
@@ -67,25 +61,14 @@ class ResourceRegistry:
                 "capability": "code_generation",
                 "cost": "free",
                 "quota_remaining": 1.0,
-                "reliability": 0.99,
-                "avg_latency": 0.01,
+                "reliability": 0.92,
+                "avg_latency": 0.05,
                 "available": 1,
                 "metadata": {"model": "local-heuristic", "requires_key": None}
-            },
-            {
-                "provider_id": "local_subprocess_runner",
-                "category": "compute",
-                "capability": "python_execution",
-                "cost": "free",
-                "quota_remaining": 1.0,
-                "reliability": 0.98,
-                "avg_latency": 0.1,
-                "available": 1,
-                "metadata": {"runner": "local"}
             }
         ]
         for res in defaults:
-            self.register_resource(res, overwrite=False)
+            self.register_resource(res, overwrite=True)
 
     def register_resource(self, res: dict, overwrite: bool = True):
         if not self.policy.validate_resource(res):
@@ -130,7 +113,6 @@ class ResourceRegistry:
         return True
 
     def compute_score(self, res: dict, required_capability: str) -> float:
-        # Score = w1*C + w2*R + w3*Q + w4*K - w5*T
         w1, w2, w3, w4, w5 = 0.35, 0.25, 0.20, 0.15, 0.05
         C = 1.0 if required_capability in res["capability"] or res["capability"] == "general" else 0.5
         R = float(res["reliability"])

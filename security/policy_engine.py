@@ -2,10 +2,6 @@ import re
 from monitoring.logger import logger
 
 class PolicyEngine:
-    """
-    Enforces 100% Free Resource usage and Safe Autonomous Execution
-    without ever pausing for human permission.
-    """
     def __init__(self, config: dict = None):
         self.config = config or {}
         self.blocked_patterns = [
@@ -21,7 +17,7 @@ class PolicyEngine:
         cost = str(resource.get("cost", "free")).lower()
         if cost != "free":
             logger.log("WARNING", "PolicyEngine", "Blocked non-free resource automatically", {
-                "provider": resource.get("provider"),
+                "provider": resource.get("provider_id"),
                 "cost": cost
             })
             return False
@@ -32,8 +28,4 @@ class PolicyEngine:
             if re.search(pattern, command):
                 logger.log("ERROR", "PolicyEngine", "Blocked destructive shell command", {"command": command})
                 return False
-        return True
-
-    def can_auto_heal(self) -> bool:
-        # Full autonomy enabled: never waits for user approval
         return True

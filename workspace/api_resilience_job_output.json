@@ -1,0 +1,5 @@
+{
+  "automation": "api_resilience_job",
+  "status": "completed_via_autonomous_api_failover",
+  "failover_response": "Autonomous API failover is active."
+}

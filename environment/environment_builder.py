@@ -14,10 +14,6 @@ PACKAGE_ALIASES = {
 }
 
 class EnvironmentBuilder:
-    """
-    Automatically detects and repairs missing Python packages,
-    system binaries (like ffmpeg), and runtime dependencies.
-    """
     def __init__(self, policy: PolicyEngine):
         self.policy = policy
 
@@ -30,24 +26,18 @@ class EnvironmentBuilder:
             if res.returncode == 0:
                 logger.log("INFO", "EnvironmentBuilder", f"Successfully installed {pkg}")
                 return True
-            logger.log("ERROR", "EnvironmentBuilder", f"Failed to install {pkg}", {"stderr": res.stderr})
             return False
-        except Exception as e:
-            logger.log("ERROR", "EnvironmentBuilder", f"Exception installing {pkg}", {"error": str(e)})
+        except Exception:
             return False
 
     def ensure_ffmpeg(self) -> str:
         ffmpeg_path = shutil.which("ffmpeg")
         if ffmpeg_path:
             return ffmpeg_path
-
-        logger.log("WARNING", "EnvironmentBuilder", "System ffmpeg not found. Provisioning portable ffmpeg via imageio-ffmpeg...")
         if self.install_python_package("imageio-ffmpeg"):
             try:
                 import imageio_ffmpeg
-                exe = imageio_ffmpeg.get_ffmpeg_exe()
-                logger.log("INFO", "EnvironmentBuilder", "Portable ffmpeg provisioned", {"path": exe})
-                return exe
+                return imageio_ffmpeg.get_ffmpeg_exe()
             except Exception:
                 pass
         return ""
