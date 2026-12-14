@@ -76,7 +76,7 @@ class CentralOrchestrator:
             exec_result = self.executor.run_python_script(
                 script_path=script_path,
                 args=payload.get("args", []),
-                timeout=payload.get("timeout", 300)
+                timeout=payload.get("timeout", 900)
             )
 
             passed, validation_msg = self.validator.validate(task, exec_result)

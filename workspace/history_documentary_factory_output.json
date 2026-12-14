@@ -1,0 +1,57 @@
+{
+  "documentary_topic": "The Rise and Fall of the Roman Empire",
+  "chapters_count": 6,
+  "total_duration_seconds": 172.1,
+  "unique_cpp_3d_styles_used": [
+    16,
+    418,
+    139
+  ],
+  "video_file": "workspace/history_documentaries/history_documentary.mp4",
+  "video_size_mb": 5.67,
+  "chapters": [
+    {
+      "chapter": 1,
+      "title": "A REPUBLIC TAKES SHAPE",
+      "year": "753\u2013264 BC",
+      "visual_mode": "cpp_3d",
+      "style_id": 16
+    },
+    {
+      "chapter": 2,
+      "title": "CONQUEST OF THE MEDITERRANEAN",
+      "year": "264\u2013146 BC",
+      "visual_mode": "neon_map",
+      "style_id": "neon_map"
+    },
+    {
+      "chapter": 3,
+      "title": "THE REPUBLIC BREAKS",
+      "year": "133\u201327 BC",
+      "visual_mode": "cpp_3d",
+      "style_id": 418
+    },
+    {
+      "chapter": 4,
+      "title": "THE EMPIRE AT ITS HEIGHT",
+      "year": "27 BC\u2013180 AD",
+      "visual_mode": "neon_map",
+      "style_id": "neon_map"
+    },
+    {
+      "chapter": 5,
+      "title": "A WORLD UNDER PRESSURE",
+      "year": "235\u2013395 AD",
+      "visual_mode": "cpp_3d",
+      "style_id": 139
+    },
+    {
+      "chapter": 6,
+      "title": "THE WEST FALLS, ROME ENDURES",
+      "year": "410\u20131453 AD",
+      "visual_mode": "neon_map",
+      "style_id": "neon_map"
+    }
+  ],
+  "status": "FULL_HISTORY_DOCUMENTARY_COMPLETED"
+}
