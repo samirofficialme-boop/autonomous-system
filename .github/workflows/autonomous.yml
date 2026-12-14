@@ -63,7 +63,7 @@ jobs:
       - name: Install Autonomous Multi-Chapter History Documentary Engine
         run: |
           python - << 'EOF'
-          import shutil
+          import re, shutil
           import textwrap
           from pathlib import Path
 
